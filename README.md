@@ -60,9 +60,9 @@ CivicAssist/
 
 ## Roadmap
 
-- [ ] .NET API + SQL Server schema
-- [ ] Angular frontend
-- [ ] RAG service
+- [x] .NET API + SQL Server schema
+- [x] Angular frontend
+- [x] RAG service
 - [ ] GraphQL + error handling
 - [ ] Agent triage
 - [ ] Docker Compose
