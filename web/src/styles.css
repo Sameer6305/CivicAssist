@@ -1,0 +1,22 @@
+@import 'tailwindcss';
+
+/*
+ * Tailwind's preflight lives in @layer base; Angular Material's styles are unlayered,
+ * so Material always wins where both style the same element.
+ */
+
+html,
+body {
+  height: 100%;
+}
+
+.snack-error {
+  --mat-snack-bar-container-color: #b91c1c;
+  --mat-snack-bar-supporting-text-color: #fff;
+  --mat-snack-bar-button-color: #fff;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
