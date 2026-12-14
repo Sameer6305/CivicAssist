@@ -1,9 +1,13 @@
 name: civicassist
 
+# Full stack:      docker compose up -d --build        -> http://localhost:4200
+# Databases only:  docker compose up -d sqlserver pgvector   (run API / AI / web on the host)
+# Values come from .env (copy .env.example to .env first).
+
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
-    platform: linux/amd64
+    platform: linux/amd64 # no ARM image exists; runs under Rosetta on Apple Silicon
     container_name: civicassist-sqlserver
     environment:
       ACCEPT_EULA: "Y"
@@ -38,6 +42,67 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  ai-service:
+    build:
+      context: ./ai-service
+    image: civicassist-ai:local
+    container_name: civicassist-ai
+    environment:
+      PG_HOST: pgvector
+      PG_PORT: "5432"
+      PG_USER: ${PG_USER}
+      PG_PASSWORD: ${PG_PASSWORD}
+      PG_DB: ${PG_DB}
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY}
+      LLM_BASE_URL: ${LLM_BASE_URL}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL}
+      API_BASE_URL: http://api:8080 # agent tools call back into the .NET API
+      HF_HUB_OFFLINE: "1" # the model is baked into the image
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # lets the container reach an LLM on the host (e.g. Ollama)
+    ports:
+      - "8000:8000"
+    depends_on:
+      pgvector:
+        condition: service_healthy
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: civicassist-api:local
+    container_name: civicassist-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Sql: "Server=sqlserver,1433;Database=CivicAssist;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=True"
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY}
+      AI_SERVICE_URL: http://ai-service:8000
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY}
+      Database__MigrateOnStartup: "true"
+      Database__SeedDemoData: "true" # demo accounts; never enable for real users
+    ports:
+      - "5080:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy # so pending requests can be triaged right after startup
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+    image: civicassist-web:local
+    container_name: civicassist-web
+    ports:
+      - "4200:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
 
 volumes:
   sqlserver-data:

@@ -1,0 +1,22 @@
+# Used by builds whose context is the repo root (api/Dockerfile).
+# Never send secrets or local build output into an image.
+.env
+.env.*
+!.env.example
+.git
+.github
+**/bin
+**/obj
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.angular
+**/dist
+**/TestResults
+*.md
+!README.md
+web/
+ai-service/
+docs/

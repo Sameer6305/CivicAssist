@@ -142,11 +142,18 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "CivicAssist API"));
+}
 
+// Development always migrates + seeds. Other environments (e.g. Docker Compose) opt in via
+// Database__MigrateOnStartup / Database__SeedDemoData. A real deployment would run migrations as a release step.
+var isDev = app.Environment.IsDevelopment();
+if (isDev || config.GetValue<bool>("Database:MigrateOnStartup"))
+{
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<CivicDbContext>();
     await db.Database.MigrateAsync();
-    await DbSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>());
+    if (isDev || config.GetValue<bool>("Database:SeedDemoData"))
+        await DbSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>());
 }
 
 app.UseCors("web");

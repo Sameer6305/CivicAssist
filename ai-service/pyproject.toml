@@ -14,11 +14,21 @@ dependencies = [
     "pypdf>=7.3.1",
     "python-multipart>=0.0.34",
     "sentence-transformers>=6.3.0",
+    "torch>=2.15.0",
     "uvicorn[standard]>=0.56.0",
 ]
 
 [tool.uv]
 package = false
+
+# On Linux (Docker, CI) install the CPU-only PyTorch wheel: the default CUDA build adds several GB.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
