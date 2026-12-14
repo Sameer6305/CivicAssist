@@ -36,11 +36,11 @@ public sealed class AssistantController(AiServiceClient ai) : ControllerBase
             throw new BusinessRuleException("The uploaded file is empty.");
         if (file.Length > MaxPdfBytes)
             throw new BusinessRuleException("PDF must be 20 MB or smaller.");
-        if (!Path.GetExtension(file.FileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+        if (!System.IO.Path.GetExtension(file.FileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
             throw new BusinessRuleException("Only PDF files can be uploaded.");
 
         await using var stream = file.OpenReadStream();
-        var document = await ai.UploadDocumentAsync(stream, Path.GetFileName(file.FileName), ct);
+        var document = await ai.UploadDocumentAsync(stream, System.IO.Path.GetFileName(file.FileName), ct);
         return StatusCode(StatusCodes.Status201Created, document);
     }
 }

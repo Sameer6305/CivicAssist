@@ -9,12 +9,12 @@ public static class DotEnv
     public static void Load()
     {
         var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, ".env")))
+        while (dir is not null && !File.Exists(System.IO.Path.Combine(dir.FullName, ".env")))
             dir = dir.Parent;
         if (dir is null)
             return;
 
-        foreach (var raw in File.ReadAllLines(Path.Combine(dir.FullName, ".env")))
+        foreach (var raw in File.ReadAllLines(System.IO.Path.Combine(dir.FullName, ".env")))
         {
             var line = raw.Trim();
             if (line.Length == 0 || line.StartsWith('#'))

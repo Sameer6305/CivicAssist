@@ -4,6 +4,8 @@ using CivicAssist.Api.Auth;
 using CivicAssist.Api.Data;
 using CivicAssist.Api.Domain;
 using CivicAssist.Api.Errors;
+using CivicAssist.Api.GraphQL;
+using HotChocolate.Types.Descriptors;
 using CivicAssist.Api.Infrastructure;
 using CivicAssist.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -105,6 +107,23 @@ builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
     return Task.CompletedTask;
 }));
 
+// ---------- GraphQL (Hot Chocolate) ----------
+builder.Services
+    .AddGraphQLServer()
+    .AddAuthorization()
+    .AddQueryType<Query>()
+    .AddType<UserType>()
+    .AddType<ServiceRequestType>()
+    .AddConvention<INamingConventions>(new CivicNamingConventions())
+    .AddProjections()
+    .AddFiltering()
+    .AddSorting()
+    // Error filters live in Hot Chocolate's schema container; take the logger from the app's root container.
+    .AddErrorFilter(sp => new GraphQLErrorFilter(
+        sp.GetRootServiceProvider().GetRequiredService<ILogger<GraphQLErrorFilter>>()))
+    .AddMaxExecutionDepthRule(8)
+    .ModifyRequestOptions(o => o.IncludeExceptionDetails = builder.Environment.IsDevelopment());
+
 builder.Services.AddHealthChecks().AddDbContextCheck<CivicDbContext>();
 
 var app = builder.Build();
@@ -128,6 +147,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapGraphQL(); // POST /graphql (and the Nitro IDE on GET in development)
 app.MapHealthChecks("/health");
 
 app.Run();

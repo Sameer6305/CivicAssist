@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/CivicAssist.Api/CivicAssist.Api.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CivicAssist.Api.Tests/CivicAssist.Api.Tests.csproj" />
+  </Folder>
 </Solution>

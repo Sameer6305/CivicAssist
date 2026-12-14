@@ -1,10 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { GraphQLRequestError } from './graphql.service';
 import { ProblemDetails } from './models';
 
 /** Turns an API error (RFC 7807 ProblemDetails) into one readable sentence. */
 export function problemMessage(err: unknown): string {
+  if (err instanceof GraphQLRequestError) {
+    if (err.code === 'AUTH_NOT_AUTHORIZED') return 'You do not have permission to view this data.';
+    return err.message;
+  }
   if (err instanceof HttpErrorResponse) {
     if (err.status === 0) return 'Cannot reach the server. Is the API running?';
     const p = err.error as ProblemDetails | null;

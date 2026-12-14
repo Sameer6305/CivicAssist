@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { GraphQLRequestError } from './graphql.service';
 import { problemMessage } from './notify.service';
 
 describe('problemMessage', () => {
@@ -17,6 +18,16 @@ describe('problemMessage', () => {
 
   it('explains a network failure', () => {
     expect(problemMessage(new HttpErrorResponse({ status: 0 }))).toContain('Cannot reach the server');
+  });
+
+  it('uses GraphQL error messages', () => {
+    const err = new GraphQLRequestError([{ message: 'The maximum allowed items per page were exceeded.' }]);
+    expect(problemMessage(err)).toBe('The maximum allowed items per page were exceeded.');
+  });
+
+  it('maps GraphQL authorization errors to a friendly message', () => {
+    const err = new GraphQLRequestError([{ message: 'not authorized', extensions: { code: 'AUTH_NOT_AUTHORIZED' } }]);
+    expect(problemMessage(err)).toBe('You do not have permission to view this data.');
   });
 
   it('falls back to a generic message', () => {

@@ -8,6 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="HotChocolate.AspNetCore" Version="16.8.2" />
+    <PackageReference Include="HotChocolate.AspNetCore.Authorization" Version="16.8.2" />
+    <PackageReference Include="HotChocolate.Data.EntityFramework" Version="16.8.2" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <!-- Pinned: JwtBearer pulls 10.0.2 transitively, which has GHSA-jhxf-6qff-p2jg. -->

@@ -63,7 +63,7 @@ CivicAssist/
 - [x] .NET API + SQL Server schema
 - [x] Angular frontend
 - [x] RAG service
-- [ ] GraphQL + error handling
+- [x] GraphQL + error handling
 - [ ] Agent triage
 - [ ] Docker Compose
 - [ ] GitHub Actions CI/CD

@@ -17,7 +17,7 @@ public sealed class GlobalExceptionHandler(
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "Conflict"),
             BusinessRuleException => (StatusCodes.Status422UnprocessableEntity, "Business rule violated"),
             ServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Service unavailable"),
-            BadHttpRequestException => (StatusCodes.Status400BadRequest, "Bad request"),
+            BadHttpRequestException bad => (bad.StatusCode, bad.StatusCode == 413 ? "Payload too large" : "Bad request"),
             OperationCanceledException when cancellationToken.IsCancellationRequested => (499, "Client closed request"),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")
         };
