@@ -78,7 +78,7 @@ jobs:
         working-directory: ai-service
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: ai-service/uv.lock

@@ -66,4 +66,5 @@ htmlcov/
 
 # Docker / data
 *.log
-data/
+# root-level local data only (a bare "data/" also matched api/.../Data/ on case-insensitive macOS)
+/data/
