@@ -17,6 +17,7 @@ import { AuthService } from '../../core/auth.service';
 import { HistoryEntry, PRIORITIES, Priority, RequestStatus, ServiceRequest, StaffUser } from '../../core/models';
 import { NotifyService, problemMessage } from '../../core/notify.service';
 import { PriorityBadge, STATUS_LABELS, StatusBadge } from '../../shared/badges';
+import { TriagePanel } from './triage-panel';
 
 /**
  * Action forms are reset after every successful save, but Angular keeps their 'submitted' flag,
@@ -52,6 +53,7 @@ const NEXT_STATUSES: Record<RequestStatus, RequestStatus[]> = {
     MatProgressBarModule,
     StatusBadge,
     PriorityBadge,
+    TriagePanel,
   ],
   providers: [{ provide: ErrorStateMatcher, useClass: DirtyOnlyErrorStateMatcher }],
   template: `
@@ -90,7 +92,7 @@ const NEXT_STATUSES: Record<RequestStatus, RequestStatus[]> = {
                 <div><dt class="text-slate-500">Category</dt><dd>{{ r.categoryName ?? 'Awaiting triage' }}</dd></div>
                 <div><dt class="text-slate-500">Department</dt><dd>{{ r.departmentName ?? '—' }}</dd></div>
                 <div><dt class="text-slate-500">Assigned to</dt><dd>{{ r.assignedToName ?? 'Unassigned' }}</dd></div>
-                <div><dt class="text-slate-500">Triage</dt><dd>{{ r.triageStatus }}</dd></div>
+                <div><dt class="text-slate-500">Triage</dt><dd>{{ triageLabel(r.triageStatus) }}</dd></div>
                 <div><dt class="text-slate-500">Created</dt><dd>{{ r.createdAt | date: 'medium' }}</dd></div>
                 <div><dt class="text-slate-500">Resolved</dt><dd>{{ r.resolvedAt ? (r.resolvedAt | date: 'medium') : '—' }}</dd></div>
               </dl>
@@ -106,7 +108,7 @@ const NEXT_STATUSES: Record<RequestStatus, RequestStatus[]> = {
                     <span class="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full border-2 border-white bg-[var(--mat-sys-primary)]"></span>
                     <p class="text-sm font-medium">{{ describe(h) }}</p>
                     <p class="text-xs text-slate-500">
-                      {{ h.changedByName ?? 'System' }} · {{ h.createdAt | date: 'medium' }}
+                      {{ h.changedByName ?? 'CivicAssist AI' }} · {{ h.createdAt | date: 'medium' }}
                     </p>
                     @if (h.note) {
                       <p class="mt-1 text-sm text-slate-700 italic">“{{ h.note }}”</p>
@@ -124,6 +126,8 @@ const NEXT_STATUSES: Record<RequestStatus, RequestStatus[]> = {
             @if (busy()) {
               <mat-progress-bar mode="indeterminate" />
             }
+
+            <app-triage-panel [status]="r.triageStatus" [triage]="triage()" [busy]="busy()" (rerun)="rerunTriage(r)" />
 
             <mat-card appearance="outlined">
               <mat-card-header><mat-card-title class="!text-lg">Assign</mat-card-title></mat-card-header>
@@ -239,6 +243,8 @@ export class RequestDetail {
 
   protected readonly request = computed(() => (this.detail.hasValue() ? this.detail.value().request : null));
   protected readonly history = computed(() => (this.detail.hasValue() ? this.detail.value().history : []));
+  protected readonly triage = computed(() => (this.detail.hasValue() ? this.detail.value().triage : null));
+  private polls = 0;
   protected readonly nextStatuses = computed(() => {
     const r = this.request();
     return r ? NEXT_STATUSES[r.status] : [];
@@ -261,6 +267,17 @@ export class RequestDetail {
   });
 
   constructor() {
+    // While the agent is working, refresh every 3 s (up to ~1 minute) so the result appears on its own.
+    effect((onCleanup) => {
+      const r = this.request();
+      if (r?.triageStatus !== 'Pending' || this.polls >= 20) return;
+      const timer = setTimeout(() => {
+        this.polls++;
+        this.detail.reload();
+      }, 3000);
+      onCleanup(() => clearTimeout(timer));
+    });
+
     // Whenever a (re)loaded request arrives, sync the forms with its current values.
     effect(() => {
       const r = this.request();
@@ -295,6 +312,15 @@ export class RequestDetail {
     this.run(this.api.classify(r.id, { categoryId: categoryId!, priority: priority!, departmentId: departmentId! }), 'Classification saved');
   }
 
+  protected rerunTriage(r: ServiceRequest): void {
+    this.polls = 0;
+    this.run(this.api.retriage(r.id), 'AI triage started');
+  }
+
+  protected triageLabel(status: ServiceRequest['triageStatus']): string {
+    return { Pending: 'AI triage in progress', Completed: 'Classified by AI', Manual: 'Classified by staff', Failed: 'Awaiting manual review' }[status];
+  }
+
   protected describe(h: HistoryEntry): string {
     const category = (id: string | null) => this.categories().find((c) => String(c.id) === id)?.name ?? id ?? '—';
     const department = (id: string | null) => this.departments().find((d) => String(d.id) === id)?.name ?? id ?? '—';
@@ -314,6 +340,10 @@ export class RequestDetail {
         return `Priority: ${h.oldValue ?? 'Not set'} → ${h.newValue}`;
       case 'DepartmentChanged':
         return `Department: ${department(h.oldValue)} → ${department(h.newValue)}`;
+      case 'TriageFailed':
+        return 'AI triage failed: waiting for manual classification';
+      case 'TriageRequested':
+        return 'AI triage requested again';
       default:
         return h.action;
     }

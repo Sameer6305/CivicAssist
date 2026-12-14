@@ -49,6 +49,10 @@ export class ApiService {
     return this.http.put<ServiceRequest>(`/api/requests/${id}/classification`, body);
   }
 
+  retriage(id: number): Observable<ServiceRequest> {
+    return this.http.post<ServiceRequest>(`/api/requests/${id}/triage`, null);
+  }
+
   staff(): Observable<StaffUser[]> {
     return this.http.get<StaffUser[]>('/api/staff');
   }

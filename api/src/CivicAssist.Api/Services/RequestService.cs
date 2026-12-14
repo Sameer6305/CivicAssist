@@ -3,12 +3,14 @@ using CivicAssist.Api.Data;
 using CivicAssist.Api.Domain;
 using CivicAssist.Api.Dtos;
 using CivicAssist.Api.Errors;
+using CivicAssist.Api.Services.Triage;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace CivicAssist.Api.Services;
 
-public sealed class RequestService(CivicDbContext db)
+public sealed class RequestService(CivicDbContext db, ITriageQueue triageQueue)
 {
     /// <summary>Server-side projection: EF translates this into a single SELECT with JOINs.</summary>
     public static readonly Expression<Func<ServiceRequest, RequestDto>> ToDto = r => new RequestDto(
@@ -44,7 +46,10 @@ public sealed class RequestService(CivicDbContext db)
         db.ServiceRequests.Add(request);
         await db.SaveChangesAsync(ct);
 
-        return await GetDtoAsync(request.Id, ct);
+        var created = await GetDtoAsync(request.Id, ct);
+        // Respond immediately; the background worker triages it.
+        triageQueue.Enqueue(request.Id);
+        return created;
     }
 
     public async Task<PagedResult<RequestDto>> ListAsync(RequestQuery q, int userId, bool isStaff, CancellationToken ct)
@@ -89,7 +94,53 @@ public sealed class RequestService(CivicDbContext db)
                 h.ChangedByUserId, h.ChangedBy != null ? h.ChangedBy.FullName : null, h.Note, h.CreatedAt))
             .ToListAsync(ct);
 
-        return new RequestDetailDto(dto, history);
+        var triage = isStaff ? await GetLatestTriageAsync(id, ct) : null;
+        return new RequestDetailDto(dto, history, triage);
+    }
+
+    private async Task<TriageResultDto?> GetLatestTriageAsync(int requestId, CancellationToken ct)
+    {
+        var t = await db.TriageResults.AsNoTracking()
+            .Where(x => x.RequestId == requestId)
+            .OrderByDescending(x => x.Id)
+            .Select(x => new
+            {
+                x.Id, x.Succeeded, CategoryName = x.Category != null ? x.Category.Name : null, x.Priority,
+                DepartmentName = x.Department != null ? x.Department.Name : null, x.Reasoning, x.Confidence,
+                x.ToolTraceJson, x.Model, x.Iterations, x.DurationMs, x.WasOverridden, x.OverrideReason, x.Error, x.CreatedAt
+            })
+            .FirstOrDefaultAsync(ct);
+        if (t is null) return null;
+
+        var trace = string.IsNullOrEmpty(t.ToolTraceJson)
+            ? []
+            : JsonSerializer.Deserialize<List<ToolTraceItem>>(t.ToolTraceJson, JsonSerializerOptions.Web) ?? [];
+        return new TriageResultDto(t.Id, t.Succeeded, t.CategoryName, t.Priority, t.DepartmentName, t.Reasoning,
+            t.Confidence, trace, t.Model, t.Iterations, t.DurationMs, t.WasOverridden, t.OverrideReason, t.Error, t.CreatedAt);
+    }
+
+    /// <summary>Staff asks the agent to (re)classify, e.g. after a failure or once an LLM key is configured.</summary>
+    public async Task<RequestDto> RequeueTriageAsync(int id, int staffId, CancellationToken ct)
+    {
+        var request = await FindAsync(id, ct);
+        if (request.TriageStatus == TriageStatus.Pending)
+            throw new ConflictException("Triage is already in progress for this request.");
+
+        request.History.Add(new RequestHistory
+        {
+            Action = "TriageRequested",
+            OldValue = request.TriageStatus.ToString(),
+            NewValue = nameof(TriageStatus.Pending),
+            ChangedByUserId = staffId,
+            CreatedAt = DateTime.UtcNow
+        });
+        request.TriageStatus = TriageStatus.Pending;
+        request.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+
+        var dto = await GetDtoAsync(id, ct);
+        triageQueue.Enqueue(id);
+        return dto;
     }
 
     public async Task<RequestDto> UpdateStatusAsync(int id, UpdateStatusDto dto, int staffId, CancellationToken ct)

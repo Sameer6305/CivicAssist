@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     rag_min_score: float = 0.35
     max_upload_mb: int = 20
 
+    # Triage agent: tools call back into the .NET API's internal endpoints
+    api_base_url: str = "http://localhost:5080"
+    triage_max_iterations: int = 6
+    triage_timeout_seconds: float = 45.0
+
     @property
     def dsn(self) -> str:
         if self.database_url:

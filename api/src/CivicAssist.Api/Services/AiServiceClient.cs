@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using CivicAssist.Api.Dtos;
 using CivicAssist.Api.Errors;
+using CivicAssist.Api.Services.Triage;
 
 namespace CivicAssist.Api.Services;
 
@@ -13,7 +14,7 @@ public sealed class AiServiceOptions
 }
 
 /// <summary>Typed HttpClient for the Python AI service. Base address, key header and timeout are set in Program.cs.</summary>
-public sealed class AiServiceClient(HttpClient http, ILogger<AiServiceClient> logger)
+public sealed class AiServiceClient(HttpClient http, ILogger<AiServiceClient> logger) : ITriageAgent
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -21,6 +22,12 @@ public sealed class AiServiceClient(HttpClient http, ILogger<AiServiceClient> lo
     {
         using var response = await SendAsync(() => http.PostAsJsonAsync("/ask", new { question }, Json, ct), ct);
         return (await response.Content.ReadFromJsonAsync<AskResponse>(Json, ct))!;
+    }
+
+    public async Task<AgentTriageResponse> TriageAsync(AgentTriageRequest request, CancellationToken ct)
+    {
+        using var response = await SendAsync(() => http.PostAsJsonAsync("/triage", request, Json, ct), ct);
+        return (await response.Content.ReadFromJsonAsync<AgentTriageResponse>(Json, ct))!;
     }
 
     public async Task<List<DocumentDto>> ListDocumentsAsync(CancellationToken ct)
@@ -51,7 +58,8 @@ public sealed class AiServiceClient(HttpClient http, ILogger<AiServiceClient> lo
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "AI service unreachable");
-            throw new ServiceUnavailableException("The AI assistant is currently unavailable. Please try again later.");
+            throw new ServiceUnavailableException("The AI assistant is currently unavailable. Please try again later.",
+                $"AI service unreachable: {ex.Message}");
         }
 
         if (response.IsSuccessStatusCode)
@@ -66,7 +74,8 @@ public sealed class AiServiceClient(HttpClient http, ILogger<AiServiceClient> lo
         {
             HttpStatusCode.UnprocessableEntity or HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge
                 => new BusinessRuleException(detail ?? "The AI service rejected the request."),
-            _ => new ServiceUnavailableException("The AI assistant is currently unavailable. Please try again later.")
+            _ => new ServiceUnavailableException("The AI assistant is currently unavailable. Please try again later.",
+                $"AI service returned {(int)status}: {detail}")
         };
     }
 

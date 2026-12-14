@@ -12,4 +12,8 @@ public sealed class ConflictException(string message) : AppException(message);
 public sealed class BusinessRuleException(string message) : AppException(message);
 
 /// <summary>503 - a downstream dependency (the AI service) is not available.</summary>
-public sealed class ServiceUnavailableException(string message) : AppException(message);
+public sealed class ServiceUnavailableException(string message, string? upstreamDetail = null) : AppException(message)
+{
+    /// <summary>What the dependency itself said (logged and stored, not shown to end users).</summary>
+    public string? UpstreamDetail { get; } = upstreamDetail;
+}

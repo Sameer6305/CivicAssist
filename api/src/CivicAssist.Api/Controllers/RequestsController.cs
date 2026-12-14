@@ -49,6 +49,13 @@ public sealed class RequestsController(RequestService requests) : ControllerBase
     public Task<RequestDto> Assign(int id, AssignRequestDto dto, CancellationToken ct) =>
         requests.AssignAsync(id, dto, User.GetUserId(), ct);
 
+    [HttpPost("{id:int}/triage")]
+    [Authorize(Roles = Roles.Staff)]
+    [ProducesResponseType<RequestDto>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<RequestDto>> RequeueTriage(int id, CancellationToken ct) =>
+        Accepted(await requests.RequeueTriageAsync(id, User.GetUserId(), ct));
+
     [HttpPut("{id:int}/classification")]
     [Authorize(Roles = Roles.Staff)]
     [ProducesResponseType<RequestDto>(StatusCodes.Status200OK)]

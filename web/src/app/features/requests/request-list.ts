@@ -133,7 +133,9 @@ const SORTABLE: SortField[] = ['id', 'title', 'status', 'createdAt'];
           <ng-container matColumnDef="category">
             <th mat-header-cell *matHeaderCellDef>Category</th>
             <td mat-cell *matCellDef="let r">
-              @if (r.categoryName) { {{ r.categoryName }} } @else { <span class="text-xs text-slate-400">Awaiting triage</span> }
+              @if (r.categoryName) { {{ r.categoryName }} }
+              @else if (r.triageStatus === 'Failed') { <span class="text-xs text-amber-700">Needs manual triage</span> }
+              @else { <span class="text-xs text-slate-400">Awaiting triage</span> }
             </td>
           </ng-container>
 

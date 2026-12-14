@@ -52,9 +52,35 @@ export interface HistoryEntry {
   createdAt: string;
 }
 
+export interface ToolTraceItem {
+  tool: string;
+  arguments: Record<string, unknown>;
+  result: string;
+}
+
+export interface TriageResult {
+  id: number;
+  succeeded: boolean;
+  categoryName: string | null;
+  priority: Priority | null;
+  departmentName: string | null;
+  reasoning: string | null;
+  confidence: number | null;
+  toolTrace: ToolTraceItem[];
+  model: string | null;
+  iterations: number | null;
+  durationMs: number;
+  wasOverridden: boolean;
+  overrideReason: string | null;
+  error: string | null;
+  createdAt: string;
+}
+
 export interface RequestDetail {
   request: ServiceRequest;
   history: HistoryEntry[];
+  /** Latest AI triage run (staff only; null for citizens). */
+  triage: TriageResult | null;
 }
 
 export interface PagedResult<T> {

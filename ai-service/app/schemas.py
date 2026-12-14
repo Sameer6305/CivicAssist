@@ -51,3 +51,30 @@ class HealthResponse(ApiModel):
     llm_configured: bool
     llm_model: str
     embedding_model: str
+
+
+Priority = Literal["Low", "Medium", "High", "Critical"]
+
+
+class TriageRequest(ApiModel):
+    request_id: int
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=4000)
+    location: str = Field(min_length=1, max_length=300)
+
+
+class ToolCallTrace(ApiModel):
+    tool: str
+    arguments: dict
+    result: str  # short summary of what the tool returned (or the error)
+
+
+class TriageResponse(ApiModel):
+    category_id: int
+    priority: Priority
+    department_id: int
+    reasoning: str
+    confidence: float
+    tool_trace: list[ToolCallTrace]
+    model: str
+    iterations: int

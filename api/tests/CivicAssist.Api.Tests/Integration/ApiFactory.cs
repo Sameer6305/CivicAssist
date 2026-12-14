@@ -78,6 +78,19 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return client;
     }
 
+    /// <summary>New requests are triaged in the background; wait for that to finish before editing them.</summary>
+    public async Task<RequestDetailDto> WaitForTriageAsync(int requestId)
+    {
+        var staff = await LoginAsync("admin@city.local");
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            var detail = await staff.GetFromJsonAsync<RequestDetailDto>($"/api/requests/{requestId}", TestJson.Options);
+            if (detail!.Request.TriageStatus != Domain.TriageStatus.Pending) return detail;
+            await Task.Delay(250);
+        }
+        throw new TimeoutException($"Request {requestId} was not triaged within 10 seconds.");
+    }
+
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();

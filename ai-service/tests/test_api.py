@@ -71,3 +71,16 @@ def test_upload_pdf(client, sample_pdf_bytes):
     assert res.status_code == 201
     body = res.json()
     assert body["pages"] == 2 and body["chunks"] >= 2 and body["duplicate"] is False
+
+
+def test_triage_returns_503_when_llm_not_configured(client):
+    from app.main import get_agent
+
+    app.dependency_overrides[get_agent] = lambda: None
+    res = client.post(
+        "/triage",
+        json={"requestId": 1, "title": "Pothole", "description": "Big pothole", "location": "Main St"},
+        headers={"X-Service-Key": KEY},
+    )
+    assert res.status_code == 503
+    assert "LLM is not configured" in res.json()["detail"]

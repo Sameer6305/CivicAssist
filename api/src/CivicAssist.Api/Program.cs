@@ -8,6 +8,7 @@ using CivicAssist.Api.GraphQL;
 using HotChocolate.Types.Descriptors;
 using CivicAssist.Api.Infrastructure;
 using CivicAssist.Api.Services;
+using CivicAssist.Api.Services.Triage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -76,6 +77,12 @@ builder.Services.AddHttpClient<AiServiceClient>((sp, http) =>
     http.DefaultRequestHeaders.Add("X-Service-Key", ai.ServiceKey);
     http.Timeout = TimeSpan.FromSeconds(90); // PDF embedding and LLM calls can be slow
 });
+
+// ---------- AI triage: queue (singleton) -> worker (hosted service) -> TriageService (scoped) -> agent ----------
+builder.Services.AddSingleton<ITriageQueue, TriageQueue>();
+builder.Services.AddScoped<ITriageAgent>(sp => sp.GetRequiredService<AiServiceClient>());
+builder.Services.AddScoped<TriageService>();
+builder.Services.AddHostedService<TriageWorker>();
 
 // ---------- Errors ----------
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx =>

@@ -64,7 +64,7 @@ CivicAssist/
 - [x] Angular frontend
 - [x] RAG service
 - [x] GraphQL + error handling
-- [ ] Agent triage
+- [x] Agent triage
 - [ ] Docker Compose
 - [ ] GitHub Actions CI/CD
 

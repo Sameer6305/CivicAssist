@@ -54,6 +54,8 @@ public class ServiceRequest
     public byte[] RowVersion { get; set; } = [];
 
     public List<RequestHistory> History { get; set; } = [];
+
+    public List<TriageResult> TriageResults { get; set; } = [];
 }
 
 public class RequestHistory
@@ -67,5 +69,39 @@ public class RequestHistory
     public int? ChangedByUserId { get; set; }
     public User? ChangedBy { get; set; }
     public string? Note { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>One run of the AI triage agent: what it suggested, what was applied, and why.</summary>
+public class TriageResult
+{
+    public long Id { get; set; }
+    public int RequestId { get; set; }
+    public ServiceRequest Request { get; set; } = null!;
+
+    public bool Succeeded { get; set; }
+
+    // What the agent suggested (raw, before validation)
+    public int? SuggestedCategoryId { get; set; }
+    public string? SuggestedPriority { get; set; }
+    public int? SuggestedDepartmentId { get; set; }
+
+    // What was actually applied after validation / overrides
+    public int? CategoryId { get; set; }
+    public Category? Category { get; set; }
+    public Priority? Priority { get; set; }
+    public int? DepartmentId { get; set; }
+    public Department? Department { get; set; }
+
+    public string? Reasoning { get; set; }
+    public double? Confidence { get; set; }
+    public string? ToolTraceJson { get; set; }
+    public string? Model { get; set; }
+    public int? Iterations { get; set; }
+    public int DurationMs { get; set; }
+
+    public bool WasOverridden { get; set; }
+    public string? OverrideReason { get; set; }
+    public string? Error { get; set; }
     public DateTime CreatedAt { get; set; }
 }

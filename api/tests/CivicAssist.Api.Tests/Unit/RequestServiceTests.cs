@@ -3,6 +3,7 @@ using CivicAssist.Api.Domain;
 using CivicAssist.Api.Dtos;
 using CivicAssist.Api.Errors;
 using CivicAssist.Api.Services;
+using CivicAssist.Api.Services.Triage;
 using Microsoft.EntityFrameworkCore;
 
 namespace CivicAssist.Api.Tests.Unit;
@@ -15,6 +16,7 @@ public class RequestServiceTests : IDisposable
 {
     private readonly CivicDbContext _db;
     private readonly RequestService _service;
+    private readonly FakeQueue _queue = new();
     private readonly User _citizen, _otherCitizen, _staff;
     private readonly Category _category;
     private readonly Department _department;
@@ -34,10 +36,17 @@ public class RequestServiceTests : IDisposable
         _db.AddRange(_department, _category, _citizen, _otherCitizen, _staff);
         _db.SaveChanges();
 
-        _service = new RequestService(_db);
+        _service = new RequestService(_db, _queue);
     }
 
     public void Dispose() => _db.Dispose();
+
+    private sealed class FakeQueue : ITriageQueue
+    {
+        public List<int> Items { get; } = [];
+        public void Enqueue(int requestId) => Items.Add(requestId);
+        public IAsyncEnumerable<int> ReadAllAsync(CancellationToken ct) => throw new NotSupportedException();
+    }
 
     private static readonly CancellationToken Ct = CancellationToken.None;
 
@@ -58,6 +67,28 @@ public class RequestServiceTests : IDisposable
         var detail = await _service.GetDetailAsync(dto.Id, _citizen.Id, isStaff: false, Ct);
         var history = Assert.Single(detail.History);
         Assert.Equal("Created", history.Action);
+    }
+
+    [Fact]
+    public async Task Create_queues_the_request_for_ai_triage()
+    {
+        var dto = await CreateAsync();
+        Assert.Equal([dto.Id], _queue.Items);
+    }
+
+    [Fact]
+    public async Task Requeue_sets_pending_audits_and_queues_but_not_twice()
+    {
+        var dto = await CreateAsync();
+        var request = await _db.ServiceRequests.FindAsync([dto.Id], Ct);
+        request!.TriageStatus = TriageStatus.Failed;
+        await _db.SaveChangesAsync(Ct);
+
+        var requeued = await _service.RequeueTriageAsync(dto.Id, _staff.Id, Ct);
+
+        Assert.Equal(TriageStatus.Pending, requeued.TriageStatus);
+        Assert.Equal([dto.Id, dto.Id], _queue.Items);
+        await Assert.ThrowsAsync<ConflictException>(() => _service.RequeueTriageAsync(dto.Id, _staff.Id, Ct));
     }
 
     [Fact]

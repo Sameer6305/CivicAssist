@@ -25,7 +25,9 @@ public class RestApiTests(ApiFactory factory)
         var response = await citizen.PostAsJsonAsync("/api/requests",
             new CreateRequestDto(title, "Created by an integration test run.", "Test Road"), Ct);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<RequestDto>(TestJson.Options, Ct))!;
+        var created = (await response.Content.ReadFromJsonAsync<RequestDto>(TestJson.Options, Ct))!;
+        await factory.WaitForTriageAsync(created.Id); // avoid racing the background worker
+        return created;
     }
 
     private async Task<int> StaffIdAsync(HttpClient staff, string email)
@@ -107,7 +109,8 @@ public class RestApiTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
 
         var closed = await CreateRequestAsync("Will be closed");
-        await staff.PatchAsJsonAsync($"/api/requests/{closed.Id}/status", new UpdateStatusDto(RequestStatus.Closed, null), TestJson.Options, Ct);
+        var close = await staff.PatchAsJsonAsync($"/api/requests/{closed.Id}/status", new UpdateStatusDto(RequestStatus.Closed, null), TestJson.Options, Ct);
+        Assert.Equal(HttpStatusCode.OK, close.StatusCode);
         var conflict = await staff.PostAsJsonAsync($"/api/requests/{closed.Id}/assign", new AssignRequestDto(assigneeId, null), Ct);
         Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
         Assert.Equal("Resolved or closed requests cannot be assigned.", (await ProblemAsync(conflict)).GetProperty("detail").GetString());
